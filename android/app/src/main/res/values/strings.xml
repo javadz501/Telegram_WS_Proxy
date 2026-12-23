@@ -3,8 +3,8 @@
     <!-- The launcher truncates labels around 11 characters, and the same
          string is the notification title, so both use the short name; only the
          header inside the app has room for the full one. -->
-    <string name="app_name">TG WS Proxy</string>
-    <string name="app_title">TG WS Proxy Rust</string>
+    <string name="app_name">WebSocket Proxy</string>
+    <string name="app_title">WebSocket Proxy</string>
     <string name="args_label">Command-line arguments</string>
     <string name="start">Start</string>
     <string name="start_on_boot">Start after reboot</string>
