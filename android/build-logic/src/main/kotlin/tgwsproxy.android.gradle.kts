@@ -22,9 +22,10 @@ val generatedJniLibsDir = layout.buildDirectory.dir("generated/rustJniLibs")
 val rustProfileProvider = providers.environmentVariable("TG_ANDROID_RUST_PROFILE").orElse("release")
 val gradleAbisProvider = providers.gradleProperty("TG_ANDROID_ABIS").map { value ->
     value.split(Regex("[,\\s]+")).filter(String::isNotBlank).also { abis ->
-        if (abis.size != 1 || abis.single() !in AndroidAbi.defaultAbis) {
+        val unsupported = abis.filterNot { it in AndroidAbi.triples }
+        if (abis.isEmpty() || abis.distinct().size != abis.size || unsupported.isNotEmpty()) {
             throw GradleException(
-                "Gradle property TG_ANDROID_ABIS must be one of ${AndroidAbi.defaultAbis.joinToString()}, got '$value'",
+                "Gradle property TG_ANDROID_ABIS must be a unique comma- or whitespace-separated list of ${AndroidAbi.triples.keys.joinToString()}, got '$value'",
             )
         }
     }
@@ -48,7 +49,7 @@ val androidNdkRootProvider = providers.environmentVariable("ANDROID_NDK_HOME")
 // Cargo.toml is the app version source so F-Droid and Gradle read the same
 // fixed values. CargoAppVersion rejects a version/version_code mismatch.
 val cargoVersion = providers.cargoAppVersion(repositoryRoot.file("Cargo.toml"))
-val abiCodes = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86_64" to 3)
+val abiCodes = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86_64" to 3, "x86" to 4)
 
 // Single source of truth for the NDK: AGP's strip pass and cargoNdk's
 // toolchain both resolve this, CI installs it from the same line, and the
@@ -114,13 +115,9 @@ pluginManager.withPlugin("com.android.application") {
             jniLibs.directories.add(generatedJniLibsDir.get().asFile.absolutePath)
         }
 
-        // One APK per ABI plus a universal one. A GitHub release cannot pick an
-        // ABI for the downloader the way Play does, so the universal APK stays
-        // the "just download it" artifact and the per-ABI ones are the roughly
-        // one-third-size alternative for anyone who knows their device. The
-        // include set comes from rustAbisProvider: a split for an ABI cargoNdk
-        // never cross-compiled still builds and installs, then dies in
-        // System.loadLibrary on first launch.
+        // Explicit ABI selection produces only ABI-specific APKs. The release
+        // workflow supplies all four supported ABIs and disables universal
+        // output; each split must have a matching JNI library from cargoNdk.
         splits {
             abi {
                 isEnable = true
