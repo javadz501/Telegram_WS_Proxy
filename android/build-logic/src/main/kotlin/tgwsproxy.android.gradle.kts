@@ -22,9 +22,9 @@ val generatedJniLibsDir = layout.buildDirectory.dir("generated/rustJniLibs")
 val rustProfileProvider = providers.environmentVariable("TG_ANDROID_RUST_PROFILE").orElse("release")
 val gradleAbisProvider = providers.gradleProperty("TG_ANDROID_ABIS").map { value ->
     value.split(Regex("[,\\s]+")).filter(String::isNotBlank).also { abis ->
-        if (abis.size != 1 || abis.single() !in AndroidAbi.defaultAbis) {
+        if (abis.isEmpty() || abis.distinct().size != abis.size || abis.any { it !in AndroidAbi.triples.keys }) {
             throw GradleException(
-                "Gradle property TG_ANDROID_ABIS must be one of ${AndroidAbi.defaultAbis.joinToString()}, got '$value'",
+                "Gradle property TG_ANDROID_ABIS must contain unique supported ABIs ${AndroidAbi.triples.keys.joinToString()}, got '$value'",
             )
         }
     }
@@ -48,7 +48,7 @@ val androidNdkRootProvider = providers.environmentVariable("ANDROID_NDK_HOME")
 // Cargo.toml is the app version source so F-Droid and Gradle read the same
 // fixed values. CargoAppVersion rejects a version/version_code mismatch.
 val cargoVersion = providers.cargoAppVersion(repositoryRoot.file("Cargo.toml"))
-val abiCodes = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86_64" to 3)
+val abiCodes = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86_64" to 3, "x86" to 4)
 
 // Single source of truth for the NDK: AGP's strip pass and cargoNdk's
 // toolchain both resolve this, CI installs it from the same line, and the
